@@ -1,6 +1,6 @@
 # Johan’s portfolio
 
-A two-page portfolio built with React, TypeScript, Vite, Motion, and CSS. The Gen X Soft Club palette combines washed teal and aqua, steel blue and twilight, sage, jade and pale olive, chalky white, silver, warm beige and tan, and deep slate and faded denim accents. Opaque ice-and-seafoam gradients on the Spotify window, chrome navigation, and soft green collection panels carry these colors across both pages. Vercel hosts both the frontend and the Spotify API function at `/api/now-playing`. No paid animation tools, database, or Pinterest API are required.
+A two-page portfolio built with React, TypeScript, Vite, Motion, and CSS. The Gen X Soft Club palette combines washed teal and aqua, steel blue and twilight, sage, jade and pale olive, chalky white, silver, warm beige and tan, and deep slate and faded denim accents. The floating globe becomes a record when Spotify opens. Vercel hosts both the frontend and the Spotify API function at `/api/now-playing`. No paid animation tools, database, or Pinterest API are required.
 
 ## Run locally
 
@@ -18,18 +18,16 @@ npm run build       # Type checking and production build
 npm test            # Spotify backend behavior tests
 npx playwright install chromium
 npm run test:e2e    # Desktop and mobile browser tests
-npm run preview    # Static build preview (no API; use npm run dev for Spotify)
+npm run preview    # Preview the build with the local Spotify endpoint
 ```
 
 ## Navigation and interactions
 
-- Right / Down / D / S: move to the board.
-- Left / Up / A / W: move home.
-- Links and the floating navigation control also switch pages.
-- Shortcuts do not intercept typing, modifier combinations, or focused controls. Held keys do not repeat transitions.
-- The second page embeds the Retro futuristic fashion Pinterest board using Pinterest's own layout and interactions. A direct board link remains available if the widget is blocked or unavailable.
-- Drag the listening window by its title bar on desktop; it sits in the document flow on mobile. The minus button minimizes it.
-- Reduced-motion settings disable continuous animation and simplify transitions.
+- Rotate the orbs with arrows, WASD, the wheel or a vertical swipe. Press Enter or click the centered orb to open it.
+- Escape, Back and a right swipe return one level. The browser history also records each window.
+- Spotify (`/#spotify`), The board (`/board/`), the Obsessions menu (`/#tracks`) and its collection (`/#obsessions`) share one scene. Video windows use `/#video/<YouTube ID>`.
+- Spotify transforms the globe into a record. The older `/#home` link also opens Spotify. The board includes a direct link if its Pinterest preview is unavailable.
+- Three.js draws the globe. Without WebGL the controls and content remain available. Reduced motion disables continuous animation and camera travel.
 
 Neuropol by Ray Larabie is hosted locally in `public/fonts/neuropol.otf` for headings, the wordmark, and primary navigation. Body text uses DM Sans and utility labels use IBM Plex Mono. The original Neuropol release comes from [Typodermic’s CC0 public-domain collection](https://typodermicfonts.com/public-domain/); its supplied notice is included alongside the font.
 
@@ -51,7 +49,7 @@ Videos use responsive, lazily loaded YouTube embeds in privacy-enhanced mode, wi
 
 ## Pinterest board
 
-The second page uses Pinterest's official board widget for `https://www.pinterest.com/DJDAIMY0/retro-futuristic-fashion/`. Save pins to that public board in Pinterest; Pinterest supplies the embedded preview (up to 50 pins). The preview shows this specific board, rather than every saved item across your account. A sage-and-silver panel with Neuropol typography, a chalk-white inset, and responsive spacing integrates the official widget with the site; Pinterest still controls its native pin layout and interactions.
+The second page uses Pinterest's official board widget for `https://www.pinterest.com/DJDAIMY0/retro-futuristic-fashion/`. Save pins to that public board in Pinterest; Pinterest supplies the embedded preview (up to 50 pins). The preview shows this specific board, rather than every saved item across your account. The widget sits directly inside the floating window. Pinterest controls its native pin layout and interactions.
 
 To switch boards, update `profile.pinterest` in `src/content.ts` with the full public board URL (resolve `pin.it` share links first), and update the board title in `src/Board.tsx`. No Pinterest app, API credentials, or visitor login is required to request the widget. Pinterest controls the preview's contents and refresh timing.
 
@@ -59,11 +57,11 @@ The widget script loads only when the board page is visited and is reused on ret
 
 Colors and typography live in `src/styles.css`; Neuropol is hosted locally, while body and utility fonts load from Google Fonts with system fallbacks. Earlier starter art remains in `public/art/` but is no longer used by the home page.
 
-The supplied `ascii-art.txt` and `ascii-art (1).txt` are rendered as selectable, copyable text by `src/AsciiBackdrop.tsx`, with responsive sizing that preserves their spacing. The larger left illustration anchors the lower-left background; both illustrations stay fixed behind the home and Pinterest pages without resetting on navigation. A compact Spotify window floats over the opening screen and can be dragged by its header or minimized. The style quote sits in small text at the center of the home screen. A standalone chrome-and-teal arrow at the bottom center of the opening screen scrolls smoothly to Current obsessions, above the fixed page selector. Arrow keys, WASD, and both page-selector buttons cycle between the two pages in either direction.
-
 ## Connect Spotify
 
-Only the portfolio owner authorizes Spotify. Visitors do not log in, and they cannot control your playback. This integration displays track metadata, artwork, and approximate elapsed time. The equalizer is decorative, not a measured audio spectrum. Without configuration, the window says live listening is coming soon.
+Only the portfolio owner authorizes Spotify. Visitors do not log in, and they cannot control your playback. This integration displays track metadata, artwork, and approximate elapsed time. The ring shows playback progress. Spotify does not supply a live frequency spectrum.
+
+When local credentials are absent, Vite can use the deployed public feed. Put `SPOTIFY_PUBLIC_ENDPOINT=https://jkou1githubio.vercel.app/api/now-playing` in the ignored `.env.spotify.local` and restart Vite. This option affects development and preview only.
 
 ### 1. Register an app and authorize locally
 
@@ -87,7 +85,9 @@ Open the printed authorization URL. The helper validates OAuth state, exchanges 
 
 Restart `npm run dev` after authorizing. It reads server-only credentials from `.env.spotify` and serves `/api/now-playing` on the same local origin. There is no separate backend server to start and no frontend environment variable to configure.
 
-Play a track on Spotify; the window should update within about 20 seconds. Each confirmed track is saved in the visitor's browser. Paused playback says “On pause”; idle responses, unsupported media, and temporary failures keep the previous track visible as “Last seen,” with its progress frozen and equalizer stopped. The saved track also appears immediately after reloads and returning from the board. A fresh browser still needs one successful track response, and clearing browser storage clears its saved track. If storage is unavailable, retention works in memory until the listening panel unmounts. This is a per-browser cache, not shared listening history or a database. If credentials are missing, the endpoint returns an explicit unconfigured state.
+The open Spotify view refreshes every eight seconds and on browser resume. A paused track stays at its reported position. The most recent song is retained locally as “Last seen” if playback ends or the service is unavailable.
+
+Existing tokens can continue using the currently-playing endpoint. For Spotify Connect device state, run `npm run spotify:connect` again and approve the additional `user-read-playback-state` permission. Replace the Vercel refresh token and redeploy. The server checks private-session status when provided and never sends device names or IDs to visitors.
 
 ### 3. Add Spotify credentials to Vercel
 
@@ -101,7 +101,7 @@ In your Vercel project, open **Settings → Environment Variables** and add the 
 
 Select **Production** and, if you want live Spotify on previews, **Preview**. Redeploy after changing these variables. They are server-only: **never prefix them with `VITE_`**. `.gitignore` and `.vercelignore` exclude local credential files from commits and CLI uploads.
 
-The frontend defaults to `/api/now-playing`; `VITE_SPOTIFY_ENDPOINT` is only an optional public override used by browser tests. Remove any old override pointing to Cloudflare. The backend caches public metadata for 15 seconds, shares concurrent requests, reuses access tokens, and respects Spotify rate-limit backoff. Errors and unconfigured responses are not cached. Reconnect and update Vercel's variables if Spotify authorization is revoked.
+The frontend defaults to `/api/now-playing`; `VITE_SPOTIFY_ENDPOINT` is only an optional public override used by browser tests. Remove any old override pointing to Cloudflare. The backend caches public metadata for 5 seconds, shares concurrent requests, reuses access tokens, and respects Spotify rate-limit backoff. Errors and unconfigured responses are not cached. Reconnect and update Vercel's variables if Spotify authorization is revoked.
 
 ## Deploy to Vercel
 

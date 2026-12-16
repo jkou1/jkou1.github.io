@@ -1,9 +1,22 @@
-export type Page = 'home' | 'board';
+import { obsessions } from './content';
+import { youtubeVideoId } from './youtube';
 
-export function pageForKey(event: Pick<KeyboardEvent, 'key' | 'repeat' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>, target: EventTarget | null, current: Page): Page | null {
-  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
-  if (target instanceof Element && target.closest('input, textarea, select, button, a, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="slider"], [role="textbox"]')) return null;
-  const key = event.key.toLowerCase();
-  if (['arrowright', 'arrowdown', 'd', 's', 'arrowleft', 'arrowup', 'a', 'w'].includes(key)) return current === 'home' ? 'board' : 'home';
-  return null;
+export type View = 'menu' | 'resume' | 'spotify' | 'board' | 'tracks' | 'obsessions' | `video/${string}`;
+
+export function currentView(): View {
+  if (location.pathname.replace(/\/$/, '') === '/board') return 'board';
+  const hash = location.hash.slice(1);
+  if (hash === 'home') return 'spotify';
+  if (hash === 'resume' || hash === 'spotify' || hash === 'obsessions' || hash === 'tracks') return hash;
+  const id = hash.split('/')[1];
+  if (id && hash === 'video/' + id && obsessions.some(item => youtubeVideoId(item.url) === id)) return `video/${id}`;
+  return 'menu';
+}
+
+export function urlFor(view: View) {
+  return view === 'board' ? '/board/' : view === 'menu' ? '/' : '/#' + view;
+}
+
+export function parentView(view: View): View {
+  return view === 'obsessions' || view.startsWith('video/') ? 'tracks' : 'menu';
 }

@@ -14,8 +14,8 @@ export function createNowPlayingHandler(service = createSpotifyService()) {
     try {
       const data = await service.get(env);
       // Public track metadata is shared by all visitors; credentials never enter the cache.
-      headers.set('Cache-Control', 'public, max-age=5');
-      headers.set('Vercel-CDN-Cache-Control', 'public, s-maxage=15');
+      headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+      headers.set('Vercel-CDN-Cache-Control', 'public, s-maxage=5');
       return Response.json(data, { headers });
     } catch (error) {
       const status = error instanceof UpstreamError ? error.status : 503;

@@ -1,0 +1,52 @@
+.resume {
+  position:absolute; inset:0; z-index:10; overflow:auto; overscroll-behavior:contain;
+  background:white; color:#202c34; font:1rem/1.5 Arial, sans-serif;
+  user-select:text; -webkit-user-select:text; outline:none;
+}
+.resume nav,.resume-text { width:min(48rem,90%); margin:auto }
+.resume nav {
+  position:sticky; top:0; display:flex; justify-content:space-between;
+  background:white; border-bottom:1px solid #d8e1e1;
+}
+.resume nav button {
+  padding:14px 0; border:none; background:none; color:#26575b; font-size:.9rem;
+}
+.resume nav button:hover { text-decoration:underline }
+.orbit .resume button:focus-visible { outline-color:#26575b; outline-offset:-1px }
+.resume-text { padding:2rem 0 5rem }
+.resume a { color:#145b62; text-decoration:underline; text-underline-offset:.16em }
+.resume h1,.resume h2,.resume h3,.resume p { margin:0 }
+.resume h1 { font-size:2.35em; line-height:1.2; letter-spacing:-.035em }
+.resume address { display:flex; flex-wrap:wrap; gap:.4em 1.3em; margin-top:.55em; font:normal .95em/1.5 Arial,sans-serif }
+.resume h2 {
+  margin:1.85em 0 .85em; padding-bottom:.3em; border-bottom:1px solid #799499;
+  color:#214c52; text-transform:uppercase; font-size:.96em; letter-spacing:.1em;
+}
+.resume-entry + .resume-entry { margin-top:1.3em }
+.resume h3 { font-size:1.1em; line-height:1.4 }
+.resume-line { display:flex; justify-content:space-between; align-items:baseline; gap:1em }
+.resume-line span { color:#475861; font-size:.93em; white-space:nowrap; font-variant-numeric:tabular-nums }
+.resume-line strong { font-weight:normal; font-style:italic }
+.resume ul { margin:.44em 0 0; padding-left:1.35em }
+.resume li { padding-left:.15em }
+.resume li + li,.resume p + p { margin-top:.34em }
+@media screen and (max-width:650px) {
+  .resume-line { display:block }
+  .resume-line span { display:block }
+  .resume address { display:grid; grid-template-columns:auto 1fr; gap:.5em }
+  .resume-text { padding-top:1.3em }
+}
+@media print {
+  html:has(.resume),body:has(.resume),.orbit[data-view=resume],.resume {
+    position:static; overflow:visible; height:auto; background:white; transform:none!important;
+  }
+  .orbit[data-view=resume] > :not(.resume),.resume nav { display:none }
+  .resume { font-size:10pt; line-height:1.2 }
+  .resume-text { width:100%; padding:0 }
+  .resume h1 { font-size:2em }
+  .resume h2 { margin:.85em 0 .45em; break-after:avoid }
+  .resume-entry { break-inside:avoid }
+  .resume-entry + .resume-entry { margin-top:.6em }
+  .resume ul { margin-top:.2em }
+  .resume li + li,.resume p + p { margin-top:.12em }
+}

@@ -11,7 +11,7 @@ if (!clientId || !clientSecret || clientId.startsWith('your-')) {
 const redirectUri = 'http://127.0.0.1:8888/callback';
 const state = randomBytes(32).toString('hex');
 const url = new URL('https://accounts.spotify.com/authorize');
-url.search = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: redirectUri, state, scope: 'user-read-currently-playing' }).toString();
+url.search = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: redirectUri, state, scope: 'user-read-currently-playing user-read-playback-state' }).toString();
 let exchanging = false;
 const server = http.createServer(async (req, res) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');

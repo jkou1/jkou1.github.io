@@ -54,8 +54,8 @@ describe('Spotify proxy', () => {
     expect(failure.headers.get('Cache-Control')).toBe('no-store');
     expect(await failure.text()).not.toContain('private-secret');
     const success = await handle(request, env);
-    expect(success.headers.get('Vercel-CDN-Cache-Control')).toBe('public, s-maxage=15');
-    expect(success.headers.get('Cache-Control')).toBe('public, max-age=5');
+    expect(success.headers.get('Vercel-CDN-Cache-Control')).toBe('public, s-maxage=5');
+    expect(success.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
   });
   it('exports a Vercel Web Request handler without exposing environment values', async () => {
     vi.stubEnv('SPOTIFY_REFRESH_TOKEN', '');
@@ -63,5 +63,42 @@ describe('Spotify proxy', () => {
       const response = await api.fetch(new Request('https://portfolio.vercel.app/api/now-playing'));
       expect(await response.json()).toMatchObject({ status: 'unconfigured' });
     } finally { vi.unstubAllEnvs(); }
+  });
+});
+
+describe('Spotify Connect playback', () => {
+  const grant = { access_token: 'token', scope: 'user-read-currently-playing user-read-playback-state' };
+  const phone = { type: 'Smartphone', name: 'Personal iPhone', is_active: true, volume_percent: 72 };
+  it('reads active phone playback and pauses without exposing device details', async () => {
+    let time = 0;
+    const upstream = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(grant))
+      .mockResolvedValueOnce(Response.json({ ...song, device: phone }))
+      .mockResolvedValueOnce(Response.json({ ...song, is_playing: false, device: phone }));
+    const service = createSpotifyService(upstream, () => time);
+    const result = await service.get(env);
+    expect(upstream.mock.calls[1][0]).toBe('https://api.spotify.com/v1/me/player');
+    expect(result).toMatchObject({ status: 'playing', title: 'Example' });
+    expect(result).not.toHaveProperty('device');
+    expect(JSON.stringify(result)).not.toContain('iPhone');
+    time = 5100;
+    expect(await service.get(env)).toMatchObject({ status: 'paused' });
+  });
+  it('keeps existing track-only grants working', async () => {
+    const upstream = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ ...grant, scope: 'user-read-currently-playing' }))
+      .mockResolvedValueOnce(Response.json(song));
+    expect(await createSpotifyService(upstream).get(env)).toMatchObject({ status: 'playing' });
+    expect(upstream.mock.calls[1][0]).toBe('https://api.spotify.com/v1/me/player/currently-playing');
+  });
+  it('checks the current track if a Connect handoff returns no device', async () => {
+    const upstream = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(grant))
+      .mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(Response.json(song));
+    expect(await createSpotifyService(upstream).get(env)).toMatchObject({ status: 'playing' });
+    expect(upstream.mock.calls[2][0]).toBe('https://api.spotify.com/v1/me/player/currently-playing');
+  });
+  it('never retries a private session through the track endpoint', async () => {
+    const upstream = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(grant))
+      .mockResolvedValueOnce(Response.json({ ...song, device: { ...phone, is_private_session: true } }));
+    expect(await createSpotifyService(upstream).get(env)).toMatchObject({ status: 'idle' });
+    expect(upstream).toHaveBeenCalledTimes(2);
   });
 });
