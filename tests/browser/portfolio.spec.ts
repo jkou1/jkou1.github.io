@@ -58,8 +58,10 @@ test('wheel wraps and Spotify transforms the globe in place', async ({ page }) =
 
 test('Escape unwinds a video one level at a time', async ({ page }) => {
   await page.goto('/');
+  const globe = await page.locator('.orb-globe canvas').elementHandle();
   await page.getByRole('button', { name: 'Select Obsessions' }).click();
   await page.getByRole('button', { name: 'Open Obsessions' }).click();
+  expect(await globe!.evaluate(canvas => canvas.isConnected)).toBe(true);
   await expect(page.getByText('All obsessions', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Open New Order/ })).toBeVisible();
   await page.keyboard.press('Enter');

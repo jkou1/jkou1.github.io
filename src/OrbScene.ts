@@ -32,7 +32,7 @@ function chrome() {
   return texture;
 }
 
-export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, mode: () => 'spotify' | 'album' | 'menu') {
+export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, isListening: () => boolean) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!context) return;
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
@@ -41,8 +41,7 @@ export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, mode: () =
   const camera = new PerspectiveCamera(40, 1, .1, 20);
   camera.position.z = 5;
   const reflection = chrome();
-  const shapes = [3, 5].map(q => new TorusKnotGeometry(.55, .16, 240, 32, 2, q));
-  const core = new Mesh(shapes[0],
+  const core = new Mesh(new TorusKnotGeometry(.55, .16, 240, 32, 2, 3),
     new MeshMatcapMaterial({ matcap: reflection }));
   const sphere = new SphereGeometry(1.13, 32, 20);
   const grid = new LineSegments(new WireframeGeometry(sphere),
@@ -61,12 +60,11 @@ export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, mode: () =
   let blend = 0;
   function draw(time: number) {
     const t = reduced ? 0 : time / 1000;
-    const target = mode() === 'spotify' ? 1 : 0;
+    const target = isListening() ? 1 : 0;
     const step = reduced ? 1 : Math.min(1, (time - last) / 550);
     last = time;
     blend += Math.max(-step, Math.min(step, target - blend));
     const mix = blend * blend * (3 - 2 * blend);
-    core.geometry = shapes[mode() === 'album' ? 1 : 0];
     core.scale.setScalar(1 - mix * .99);
     core.visible = mix < 1;
     rings.rotation.y = mix * .55;
@@ -83,11 +81,10 @@ export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, mode: () =
     cancelAnimationFrame(frame);
     scene.traverse(object => {
       if (object instanceof Mesh || object instanceof LineSegments) {
-        if (object !== core) object.geometry.dispose();
+        object.geometry.dispose();
         object.material.dispose();
       }
     });
-    shapes.forEach(shape => shape.dispose());
     reflection.dispose();
     renderer.dispose();
   };

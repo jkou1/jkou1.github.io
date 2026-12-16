@@ -21,20 +21,19 @@ const tracks: Entry[] = obsessions.flatMap(item => {
   return id ? [{ label: item.title, dest: `video/${id}` as const, icon: 'M6 3v18l15-9Z' }] : [];
 });
 
-function Globe({ album, listening }: { album: boolean; listening: boolean }) {
+function Globe({ listening }: { listening: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
-  const mode = listening ? 'spotify' : album ? 'album' : 'menu';
-  const modeRef = useRef<typeof mode>(mode);
-  useEffect(() => { modeRef.current = mode; }, [mode]);
+  const listeningRef = useRef(listening);
+  useEffect(() => { listeningRef.current = listening; }, [listening]);
   useEffect(() => {
     let disposed = false;
     let cleanup: (() => void) | undefined;
     import('./OrbScene').then(({ mountOrb }) => {
-      if (!disposed) cleanup = mountOrb(canvas.current!, !!reduced, () => modeRef.current);
+      if (!disposed) cleanup = mountOrb(canvas.current!, !!reduced, () => listeningRef.current);
     }).catch(() => { /* The CSS globe remains available without WebGL. */ });
     return () => { disposed = true; cleanup?.(); };
-  }, [reduced, reduced && mode]);
+  }, [reduced, reduced && listening]);
   return <div className="orb-globe" aria-hidden="true"><canvas ref={canvas} /><span>✳</span></div>;
 }
 
@@ -205,7 +204,7 @@ export function OrbitMenu({ view, go, children }: Props & { children: ReactNode 
       <div className="orbit-scene orbit-anchor">
         <AnimatePresence initial={false}>
           {!resume && <motion.div className="globe-position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .38 }}>
-            <Globe album={album} listening={listening} />
+            <Globe listening={listening} />
           </motion.div>}
         </AnimatePresence>
         <AnimatePresence>{listening && <SpotifyOrb />}</AnimatePresence>
