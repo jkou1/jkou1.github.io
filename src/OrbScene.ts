@@ -1,8 +1,9 @@
 import {
   CanvasTexture, DoubleSide, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
   MeshMatcapMaterial, PerspectiveCamera, RingGeometry, Scene, SphereGeometry, SRGBColorSpace,
-  TorusKnotGeometry, WebGLRenderer, WireframeGeometry,
+  WebGLRenderer, WireframeGeometry,
 } from 'three';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 
 // Paint the reflected horizon and softbox lights once, in view-normal space.
 function chrome() {
@@ -10,13 +11,13 @@ function chrome() {
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
   const sky = ctx.createLinearGradient(200, 0, 312, 512);
-  ['#244059','#e4fff8','#7ab3ca','#fafff1','#9bc4ca','#173245','#062235','#548797','#cdfaff','#254052','#a0eed6']
-    .forEach((color, i) => sky.addColorStop(i / 10, color));
+  const colors = ['#c4ffff','#faffff','#c3e7f1','#b0d4e1','#e8ffff','#75a4b5','#142f45','#71b0c1','#c1faee'];
+  colors.forEach((color, i) => sky.addColorStop(i / (colors.length - 1), color));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 512, 512);
   const rim = ctx.createRadialGradient(256, 256, 170, 256, 256, 256);
   rim.addColorStop(0, '#284b5800');
-  rim.addColorStop(.74, '#164153a0');
+  rim.addColorStop(.6, '#08233eda');
   rim.addColorStop(1, '#edffff');
   ctx.fillStyle = rim;
   ctx.fillRect(0, 0, 512, 512);
@@ -36,13 +37,29 @@ export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, isListenin
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!context) return;
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
-  renderer.setSize(900, 900, false);
+  const globe = canvas.parentElement!;
+  function resize() {
+    const size = globe.clientWidth;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 2048 / Math.max(size, 1)));
+    renderer.setSize(size, size, false);
+  }
+  resize();
   const scene = new Scene();
   const camera = new PerspectiveCamera(40, 1, .1, 20);
   camera.position.z = 5;
   const reflection = chrome();
-  const core = new Mesh(new TorusKnotGeometry(.55, .16, 240, 32, 2, 3),
-    new MeshMatcapMaterial({ matcap: reflection }));
+  const core = new Group();
+  let disposed = false;
+  // Voxel faces have separate vertices for crisp edges and baked contact shadows.
+  new PLYLoader().loadAsync('/art/hand.ply').then(geometry => {
+    if (disposed) {
+      geometry.dispose();
+      return;
+    }
+    geometry.computeVertexNormals();
+    core.add(new Mesh(geometry, new MeshMatcapMaterial({ matcap: reflection, vertexColors: true })));
+    if (reduced) redraw();
+  }).catch(() => { /* Keep the still render if the mesh is unavailable. */ });
   const sphere = new SphereGeometry(1.13, 32, 20);
   const grid = new LineSegments(new WireframeGeometry(sphere),
     new LineBasicMaterial({ color: 0xc8fffa, transparent: true, opacity: .12 }));
@@ -54,14 +71,18 @@ export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, isListenin
     ring.rotation.x = tilt;
     rings.add(ring);
   }
-  scene.add(core, grid, rings);
+  const rotor = new Group();
+  rotor.add(core, grid, rings);
+  scene.add(rotor);
+  const globeStyle = getComputedStyle(globe);
   let frame = 0;
   let last = performance.now();
   let blend = 0;
   function draw(time: number) {
     const t = reduced ? 0 : time / 1000;
     const target = isListening() ? 1 : 0;
-    const step = reduced ? 1 : Math.min(1, (time - last) / 550);
+    const elapsed = Math.max(0, time - last);
+    const step = reduced ? 1 : Math.min(1, elapsed / 550);
     last = time;
     blend += Math.max(-step, Math.min(step, target - blend));
     const mix = blend * blend * (3 - 2 * blend);
@@ -69,16 +90,28 @@ export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, isListenin
     core.visible = mix < 1;
     rings.rotation.y = mix * .55;
     grid.material.opacity = .12 + mix * .12;
-    core.rotation.set(.45 + .32 * Math.sin(t * .41), .35 * Math.sin(t * .53), t * .21 + mix * Math.PI);
+    // Keep both raised fingers in silhouette as the palm turns.
+    core.rotation.set(.14 + .045 * Math.sin(t * .41), -.34 + .135 * Math.sin(t * .29), mix * Math.PI);
     grid.rotation.set(.22, t * .15, .35);
     rings.rotation.z = .34 + .12 * Math.sin(t * .36);
+    // CSS is clockwise, Three.js is counterclockwise.
+    rotor.rotation.z = -Number(globeStyle.getPropertyValue('--orb-turn')) * Math.PI / 180;
     renderer.render(scene, camera);
+    if (core.children.length && !canvas.dataset.ready) canvas.dataset.ready = 'true';
     if (!reduced) frame = requestAnimationFrame(draw);
   }
-  draw(performance.now());
-  canvas.dataset.ready = 'true';
-  return () => {
+  function redraw() { draw(performance.now()); }
+  redraw();
+  const observer = new ResizeObserver(() => {
+    resize();
+    if (reduced) redraw();
+  });
+  observer.observe(globe);
+  function dispose() {
+    disposed = true;
     cancelAnimationFrame(frame);
+    observer.disconnect();
+    delete canvas.dataset.ready;
     scene.traverse(object => {
       if (object instanceof Mesh || object instanceof LineSegments) {
         object.geometry.dispose();
@@ -87,5 +120,6 @@ export function mountOrb(canvas: HTMLCanvasElement, reduced: boolean, isListenin
     });
     reflection.dispose();
     renderer.dispose();
-  };
+  }
+  return { redraw, dispose };
 }

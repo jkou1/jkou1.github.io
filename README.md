@@ -23,8 +23,8 @@ npm run preview    # Preview the build with the local Spotify endpoint
 
 ## Navigation and interactions
 
-- Rotate the orbs with arrows, WASD, the wheel or a vertical swipe. Press Enter or click the centered orb to open it.
-- Escape, Back and a right swipe return one level. The browser history also records each window.
+- Rotate the orbs with arrows, WASD, the wheel or a vertical swipe. Navigation stops at either end. Press Enter or Space, or click the selected orb to open it.
+- Escape, Delete, Backspace, the Back button and a right swipe return one level. The browser history also records each window.
 - Spotify (`/#spotify`), The board (`/board/`), the Obsessions menu (`/#tracks`) and its collection (`/#obsessions`) share one scene. Video windows use `/#video/<YouTube ID>`.
 - Spotify transforms the globe into a record. The older `/#home` link also opens Spotify. The board includes a direct link if its Pinterest preview is unavailable.
 - Three.js draws the globe. Without WebGL the controls and content remain available. Reduced motion disables continuous animation and camera travel.
@@ -131,6 +131,10 @@ A Vercel account/project connection is needed before publishing. Local builds an
 The GitHub Pages deployment workflow, Jekyll configuration, and `.nojekyll` file have been removed. The remaining GitHub workflow only checks tests and builds; deployment is handled by Vercel's Git integration. The Cloudflare Worker configuration and Wrangler dependency have also been removed, since Spotify now runs on Vercel.
 
 After verifying the Vercel deployment, unpublish the old Pages site under **GitHub repository Settings → Pages** if it is live. This repository change does not alter the existing remote Pages setting. GitHub owns `jkou1.github.io`, so that hostname cannot be attached to Vercel; use the Vercel hostname or a custom domain. If you have a custom domain, add it to the Vercel project and follow its DNS instructions after the new deployment works.
+
+## Orb artwork
+
+The [voxel hand](public/art/hand.ply) uses flat faces and baked contact shadows. A [still render](public/art/hand.webp) fills the orb while the mesh loads and when WebGL is unavailable.
 
 ## References
 

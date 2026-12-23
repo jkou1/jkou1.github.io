@@ -43,17 +43,93 @@ test('the board opens inside the scene and restores the centered orb', async ({ 
   await expect(page.getByTestId('pinterest-preview')).toBeVisible();
 });
 
-test('wheel wraps and Spotify transforms the globe in place', async ({ page }) => {
+test('Space opens Spotify and Delete returns to the same selection', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.mouse.wheel(0, -120);
-  await expect(page.getByRole('button', { name: 'Open Résumé' })).toBeVisible();
-  await page.keyboard.press('ArrowRight');
-  await page.getByRole('button', { name: 'Open Spotify' }).click();
+  await expect(page.locator('.orbit-head span')).toHaveText('johan');
+  await expect(page.locator('.orbit-title')).toHaveCount(0);
+  await page.getByRole('group').blur();
+  await page.keyboard.press('Space');
   await expect(page.locator('.record-face')).toBeVisible();
   await expect(page.locator('.orbit-window, .equalizer')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Delete');
   await expect(page.getByRole('button', { name: 'Open Spotify' })).toBeVisible();
+});
+
+test('one Back button returns through each submenu level', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const back = page.getByRole('button', { name: /Back$/ });
+  await expect(back).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#tracks$/);
+  await expect(back).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#video\//);
+  await expect(back).toHaveCount(1);
+  await back.click();
+  await expect(page).toHaveURL(/#tracks$/);
+  await back.click();
+  await expect(page.getByRole('button', { name: 'Open Obsessions' })).toBeVisible();
+  await expect(back).toHaveCount(0);
+});
+
+test('the still hand replaces unavailable 3D artwork and yields to Spotify', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/art/hand.ply', route => route.abort());
+  await page.goto('/');
+  const hand = page.locator('.orb-globe img');
+  await expect(hand).toBeVisible();
+  await expect.poll(() => hand.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Open Spotify' }).click();
+  await expect(hand).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(hand).toBeVisible();
+});
+
+test('one uninterrupted scroll can advance multiple menu and submenu options', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Open Spotify' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Pinterest/ })).toHaveCount(0);
+  const scroll = () => page.evaluate(() => {
+    for (let i = 0; i < 12; i++) window.dispatchEvent(new WheelEvent('wheel', { deltaY: 16 }));
+  });
+  await scroll();
+  await expect(page.getByRole('button', { name: 'Open Obsessions' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /Open New Order/ })).toBeVisible();
+  await scroll();
+  await expect(page.getByRole('button', { name: /Open TERIYAKI/ })).toBeVisible();
+});
+
+test('Space and both Delete keys navigate nested menus without intercepting editing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/#tracks$/);
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/#video\//);
+  await page.keyboard.press('Backspace');
+  await expect(page).toHaveURL(/#tracks$/);
+  await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.value = 'ab';
+    document.body.append(input);
+    input.focus();
+    input.setSelectionRange(1, 1);
+  });
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Space');
+  await expect(page.locator('input')).toHaveValue(' ');
+  await expect(page).toHaveURL(/#tracks$/);
+  await page.getByRole('group').focus();
+  await page.keyboard.press('Delete');
+  await expect(page.getByRole('button', { name: 'Open Obsessions' })).toBeVisible();
 });
 
 test('Escape unwinds a video one level at a time', async ({ page }) => {
@@ -202,3 +278,72 @@ test('résumé fills the screen and Escape restores the orb', async ({ page }) =
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Open Résumé' })).toBeVisible();
 });
+
+for (const [route, count] of [['/', 5], ['/#tracks', 3]] as const) {
+  test(`the ${count} buttons keep their slots and turn together at ${route}`, async ({ page }) => {
+    await page.goto(route);
+    const wheel = page.locator('.orbit-layer:not([inert]) .orbit-wheel');
+    const icons = wheel.locator('.orbit-item');
+    await expect(icons).toHaveCount(count);
+    const initial = await icons.elementHandles();
+    const portrait = await page.evaluate(() => innerWidth <= innerHeight);
+    const direction = portrait || route === '/#tracks' ? -1 : 1;
+    const globe = page.locator('.orb-globe');
+    const half = (count - 1) / 2;
+    await expect(globe).toHaveCSS('--orb-turn', String(direction * half * 5));
+    const first = await icons.first().boundingBox();
+    const firstLabel = await wheel.locator('.orbit-label').boundingBox();
+
+    // Overshooting either end should stop on the boundary, even on a fast wheel.
+    await page.keyboard.press('ArrowUp');
+    await expect(icons.first()).toHaveAttribute('aria-current', 'true');
+    await page.mouse.wheel(0, 1200);
+    await expect(icons.last()).toHaveAttribute('aria-current', 'true');
+    const { minGap, maxError, visible } = await wheel.evaluate(async element => {
+      const globe = document.querySelector('.orb-globe')!;
+      const icons = element.querySelectorAll('.orbit-item');
+      const portrait = innerWidth <= innerHeight;
+      const origin = portrait ? 90 : element.closest('.orbit-album') ? 180 : 0;
+      const pitch = origin === 0 ? 21 : -21;
+      const start = performance.now();
+      let minGap = Infinity, maxError = 0, visible = true;
+      do {
+        await new Promise(requestAnimationFrame);
+        const rect = globe.getBoundingClientRect();
+        const turn = Number(getComputedStyle(globe).getPropertyValue('--orb-turn'));
+        icons.forEach((icon, i) => {
+          const ball = icon.querySelector('.orbit-ball')!;
+          const box = ball.getBoundingClientRect();
+          visible &&= box.width > 0 && getComputedStyle(icon).opacity === '1' && getComputedStyle(ball).opacity === '1';
+          const dx = box.x + box.width / 2 - rect.x - rect.width / 2;
+          const dy = box.y + box.height / 2 - rect.y - rect.height / 2;
+          const radius = rect.width * (portrait ? .41 : .274 / .68);
+          const degrees = origin + (i - (icons.length - 1) / 2) * pitch + turn;
+          const angle = degrees * Math.PI / 180;
+          minGap = Math.min(minGap, Math.hypot(dx, dy) - box.width / 2 - rect.width * .32);
+          maxError = Math.max(maxError, Math.hypot(dx - radius * Math.cos(angle), dy - radius * Math.sin(angle)));
+        });
+      } while (performance.now() - start < 500);
+      return { minGap, maxError, visible };
+    });
+    expect(visible).toBe(true);
+    expect(minGap).toBeGreaterThan(0);
+    expect(maxError).toBeLessThan(2);
+    await expect(globe).toHaveCSS('--orb-turn', String(-direction * half * 5));
+    const last = await icons.last().boundingBox();
+    const lastLabel = await wheel.locator('.orbit-label').boundingBox();
+    const axis = portrait ? 'x' : 'y';
+    expect(last![axis]).toBeGreaterThan(first![axis] + 20);
+    expect(lastLabel![axis]).toBeGreaterThan(firstLabel![axis] + 10);
+    await page.keyboard.press('ArrowDown');
+    await expect(icons.last()).toHaveAttribute('aria-current', 'true');
+    await page.mouse.wheel(0, -1200);
+    for (let step = 0; step < count; step++) {
+      if (step) await page.keyboard.press('ArrowDown');
+      await expect(icons.nth(step)).toHaveAttribute('aria-current', 'true');
+      await expect(wheel.locator('.orbit-label')).toHaveAttribute('for', (await icons.nth(step).getAttribute('id'))!);
+    }
+    for (const icon of initial) expect(await icon.evaluate(el => el.isConnected)).toBe(true);
+    for (const icon of await icons.all()) await expect(icon).toBeInViewport({ratio: 1});
+  });
+}

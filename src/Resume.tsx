@@ -61,7 +61,7 @@ export function Resume({ back }: { back: () => void }) {
           <a href="mailto:jkou42@gmail.com">jkou42@gmail.com</a>
           <a href="tel:+16506036565">650-603-6565</a>
           <a href="https://www.linkedin.com/in/johankou/">LinkedIn</a>
-          <a href="https://jkou1githubio.vercel.app/">My Website</a>
+          <a href="/">My Website</a>
         </address>
       </header>
       <section>
