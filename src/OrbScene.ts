@@ -10,14 +10,15 @@ function chrome() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
-  const sky = ctx.createLinearGradient(200, 0, 312, 512);
-  const colors = ['#c4ffff','#faffff','#c3e7f1','#b0d4e1','#e8ffff','#75a4b5','#142f45','#71b0c1','#c1faee'];
-  colors.forEach((color, i) => sky.addColorStop(i / (colors.length - 1), color));
+  // Aim the brightest reflection at the flat faces of the palm as it turns.
+  const sky = ctx.createLinearGradient(142, 78, 370, 590);
+  ['#e4fff8','#7ab3ca','#9bc4ca','#fafff1','#9bc4ca','#173245','#062235','#548797','#cdfaff','#254052','#a0eed6']
+    .forEach((color, i) => sky.addColorStop(i / 10, color));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 512, 512);
   const rim = ctx.createRadialGradient(256, 256, 170, 256, 256, 256);
   rim.addColorStop(0, '#284b5800');
-  rim.addColorStop(.6, '#08233eda');
+  rim.addColorStop(.74, '#164153a0');
   rim.addColorStop(1, '#edffff');
   ctx.fillStyle = rim;
   ctx.fillRect(0, 0, 512, 512);
